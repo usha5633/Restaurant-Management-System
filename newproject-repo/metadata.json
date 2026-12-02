@@ -1,0 +1,5 @@
+{
+  "name": "The Manna Restaurant",
+  "description": "A restaurant web application that allows users to browse the menu, place orders for dine-in, take-out, or via QR code scanning, and process payments. Admins can manage products, sales, and promotions.",
+  "requestFramePermissions": []
+}

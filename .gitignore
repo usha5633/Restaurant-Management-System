@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+build
+.env
+.env.*
+!newproject-repo/.env.example
+*.local
+.mongodb-data
+*.log
+.DS_Store

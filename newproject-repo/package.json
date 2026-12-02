@@ -1,0 +1,36 @@
+{
+  "name": "newproject-repo",
+  "version": "1.0.0",
+  "description": "The Manna Restaurant - Full Stack Restaurant Management System",
+  "scripts": {
+    "dev": "concurrently -n BACKEND,FRONTEND -c yellow,cyan \"npm run server\" \"npm run client\"",
+    "client": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "server": "nodemon --watch \"server/**/*.ts\" --exec ts-node --transpile-only server/server.ts",
+    "start": "npm run server",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "mongoose": "^8.4.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.4"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.2",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.0",
+    "concurrently": "^9.2.1",
+    "nodemon": "^3.1.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.5",
+    "vite": "^7.1.12"
+  }
+}

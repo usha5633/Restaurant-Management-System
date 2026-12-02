@@ -1,0 +1,11 @@
+{
+  "installCommand": "npm --prefix newproject-repo install",
+  "buildCommand": "npm --prefix newproject-repo run build",
+  "outputDirectory": "newproject-repo/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#ffedd5"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="400" fill="url(#bg)"/>
+  <circle cx="300" cy="185" r="90" fill="#ffffff" stroke="#fdba74" stroke-width="6"/>
+  <circle cx="300" cy="185" r="65" fill="none" stroke="#fed7aa" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M265 185c0-20 16-35 35-35s35 15 35 35" fill="#fb923c" opacity="0.25"/>
+  <path d="M255 190h90c-4 22-22 36-45 36s-41-14-45-36z" fill="#ea580c"/>
+  <text x="300" y="315" text-anchor="middle" font-family="sans-serif" font-size="20" font-weight="700" fill="#9a3412">The Manna Kitchen</text>
+</svg>
+
