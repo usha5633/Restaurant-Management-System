@@ -346,11 +346,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         headers.Authorization = `Bearer ${tokenToUse}`;
       }
       const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
-      const data = await res.json().catch(() => ({}));
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          res.status >= 500
+            ? `Backend server error (${res.status}). Check backend logs and MONGODB_URI configuration.`
+            : 'API endpoint returned HTML instead of JSON. Configure VITE_API_URL or deploy the backend API.'
+        );
+      }
+      const data = await res.json();
       if (!res.ok) {
         const fallback =
           res.status >= 500
-            ? `Backend server unreachable or internal error (${res.status}). Ensure backend API and MongoDB are running.`
+            ? `Backend server error (${res.status}). Ensure backend API and MongoDB are running.`
             : `Request failed (${res.status})`;
         throw new Error(data.message || fallback);
       }
@@ -367,6 +375,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         apiFetch('/deals'),
         apiFetch('/tables'),
       ]);
+
+      if (!Array.isArray(menuItems) || !Array.isArray(categories) || !Array.isArray(deals) || !Array.isArray(tables)) {
+        throw new Error('Unexpected API response format from server.');
+      }
 
       dispatch({ type: 'SET_PUBLIC_DATA', payload: { menuItems, categories, deals, tables } });
 

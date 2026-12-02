@@ -7,6 +7,7 @@ import Footer from './components/Footer';
 import AdminLayout from './components/AdminLayout';
 import StaffLayout from './components/StaffLayout';
 import ToastContainer from './components/ToastContainer';
+import ErrorBoundary from './components/ErrorBoundary';
 import {
   HomePage,
   MenuPage,
@@ -156,9 +157,11 @@ const AppContent: React.FC = () => {
 
 const App: React.FC = () => {
   return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <AppContent />
+      </AppProvider>
+    </ErrorBoundary>
   );
 };
 

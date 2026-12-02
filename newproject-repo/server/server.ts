@@ -1,88 +1,10 @@
-import express, { type Request, type Response, type NextFunction } from 'express';
-import mongoose from 'mongoose';
-import cors from 'cors';
-import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
-import authRoutes from './routes/auth';
-import categoryRoutes from './routes/categories';
-import menuRoutes from './routes/menu';
-import orderRoutes from './routes/orders';
-import dealRoutes from './routes/deals';
-import tableRoutes from './routes/tables';
-import reservationRoutes from './routes/reservations';
-import inventoryRoutes from './routes/inventory';
-import staffRoutes from './routes/staff';
-import customerRoutes from './routes/customers';
-import analyticsRoutes from './routes/analytics';
-import { attachUser } from './utils/auth';
-import { seedDatabase } from './seed';
+import { createApp, connectDatabase, getMongoUri, sanitizeMongoUri } from './app';
 
-dotenv.config({ path: '.env.local' });
-dotenv.config();
-
-const app = express();
 const PORT = Number(process.env.PORT) || 3001;
-const MONGO_URI =
-  process.env.MONGODB_URI ||
-  process.env.MONGO_URI ||
-  'mongodb://127.0.0.1:27017/manna_restaurant';
-
-const sanitizeMongoUri = (uri: string): string =>
-  uri.replace(/\/\/([^:@]+):([^@]+)@/, '//***:***@');
-
-const allowedOrigins = [
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
-  ...(process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
-    : []),
-];
-
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  })
-);
-app.use(express.json({ limit: '50mb' }));
-app.use(attachUser);
-
-// Health check
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'ok',
-    dbConnected: mongoose.connection.readyState === 1,
-    timestamp: Date.now(),
-  });
-});
-
-// API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/menu', menuRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/deals', dealRoutes);
-app.use('/api/tables', tableRoutes);
-app.use('/api/reservations', reservationRoutes);
-app.use('/api/inventory', inventoryRoutes);
-app.use('/api/staff', staffRoutes);
-app.use('/api/customers', customerRoutes);
-app.use('/api/analytics', analyticsRoutes);
-
-app.get('/', (_req, res) => {
-  res.send('The Manna Restaurant API is running.');
-});
-
-// Global error handler
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('Unhandled server error:', err);
-  res.status(500).json({ message: err.message || 'Internal server error' });
-});
+const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
 
 let localMongod: ChildProcess | null = null;
 
@@ -96,6 +18,7 @@ const findLocalMongod = (): string | null => {
 };
 
 const ensureLocalMongoStarted = async (): Promise<void> => {
+  if (isProduction) return;
   const mongodPath = findLocalMongod();
   if (!mongodPath) return;
 
@@ -131,28 +54,29 @@ const shutdown = () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-const connectAndStart = async () => {
+const startServer = async () => {
+  const mongoUri = getMongoUri();
   try {
-    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 });
+    await connectDatabase();
   } catch (err) {
     const isLocalDefault =
-      MONGO_URI.includes('127.0.0.1:27017') || MONGO_URI.includes('localhost:27017');
+      !isProduction && (mongoUri.includes('127.0.0.1:27017') || mongoUri.includes('localhost:27017'));
     if (isLocalDefault) {
       await ensureLocalMongoStarted();
-      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 8000 });
+      await connectDatabase();
     } else {
       throw err;
     }
   }
 
-  console.log(`MongoDB connected successfully (${sanitizeMongoUri(MONGO_URI)}).`);
-  await seedDatabase();
+  console.log(`MongoDB connected successfully (${sanitizeMongoUri(mongoUri)}).`);
+  const app = createApp();
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server is running on http://127.0.0.1:${PORT}`);
+    console.log(`Server is running on http://0.0.0.0:${PORT}`);
   });
 };
 
-connectAndStart().catch((err) => {
-  console.error('MongoDB connection error:', err instanceof Error ? err.message : err);
+startServer().catch((err) => {
+  console.error('Server startup failed:', err instanceof Error ? err.message : err);
   process.exit(1);
 });

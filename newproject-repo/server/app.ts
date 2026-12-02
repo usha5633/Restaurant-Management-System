@@ -1,0 +1,162 @@
+import express, { type Request, type Response, type NextFunction } from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import authRoutes from './routes/auth';
+import categoryRoutes from './routes/categories';
+import menuRoutes from './routes/menu';
+import orderRoutes from './routes/orders';
+import dealRoutes from './routes/deals';
+import tableRoutes from './routes/tables';
+import reservationRoutes from './routes/reservations';
+import inventoryRoutes from './routes/inventory';
+import staffRoutes from './routes/staff';
+import customerRoutes from './routes/customers';
+import analyticsRoutes from './routes/analytics';
+import { attachUser } from './utils/auth';
+import { seedDatabase } from './seed';
+
+dotenv.config({ path: '.env.local' });
+dotenv.config();
+
+const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+
+export const getMongoUri = (): string => {
+  const configured = process.env.MONGODB_URI || process.env.MONGO_URI || '';
+  if (isProduction) {
+    if (!configured) {
+      throw new Error(
+        'Database configuration error: MONGODB_URI environment variable must be set in production (e.g., MongoDB Atlas).'
+      );
+    }
+    if (configured.includes('127.0.0.1') || configured.includes('localhost')) {
+      throw new Error(
+        'Invalid production database URI: local MongoDB (localhost / 127.0.0.1) cannot be used in production.'
+      );
+    }
+    return configured;
+  }
+  return configured || 'mongodb://127.0.0.1:27017/manna_restaurant';
+};
+
+export const sanitizeMongoUri = (uri: string): string =>
+  uri.replace(/\/\/([^:@]+):([^@]+)@/, '//***:***@');
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __mannaMongoPromise: Promise<typeof mongoose> | undefined;
+  // eslint-disable-next-line no-var
+  var __mannaSeeded: boolean | undefined;
+}
+
+export const connectDatabase = async (): Promise<void> => {
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
+  const uri = getMongoUri();
+  if (!global.__mannaMongoPromise) {
+    global.__mannaMongoPromise = mongoose
+      .connect(uri, {
+        serverSelectionTimeoutMS: isProduction ? 10000 : 3500,
+      })
+      .catch((err) => {
+        global.__mannaMongoPromise = undefined;
+        throw err;
+      });
+  }
+  await global.__mannaMongoPromise;
+  if (!global.__mannaSeeded) {
+    await seedDatabase();
+    global.__mannaSeeded = true;
+  }
+};
+
+export const createApp = () => {
+  const app = express();
+
+  const devOrigins = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ];
+
+  const configuredOrigins = [
+    ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+    ...(process.env.CORS_ORIGINS
+      ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+      : []),
+  ];
+
+  const allowedOrigins = isProduction ? configuredOrigins : [...devOrigins, ...configuredOrigins];
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        // Allow same-origin requests, server-to-server calls, and *.vercel.app previews
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.includes(origin)) return callback(null, true);
+        if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) return callback(null, true);
+        if (!isProduction && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error(`CORS blocked origin: ${origin}`));
+      },
+      credentials: true,
+    })
+  );
+
+  app.use(express.json({ limit: '50mb' }));
+  app.use(attachUser);
+
+  // Ensure DB is connected for every API request (essential for serverless cold starts)
+  app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      await connectDatabase();
+      next();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Database connection failed';
+      console.error(`API DB connection failure on ${req.method} ${req.originalUrl}:`, message);
+      res.status(503).json({
+        message,
+        code: 'DB_CONNECTION_ERROR',
+      });
+    }
+  });
+
+  // Health check
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      dbConnected: mongoose.connection.readyState === 1,
+      environment: isProduction ? 'production' : 'development',
+      timestamp: Date.now(),
+    });
+  });
+
+  // API Routes
+  app.use('/api/auth', authRoutes);
+  app.use('/api/categories', categoryRoutes);
+  app.use('/api/menu', menuRoutes);
+  app.use('/api/orders', orderRoutes);
+  app.use('/api/deals', dealRoutes);
+  app.use('/api/tables', tableRoutes);
+  app.use('/api/reservations', reservationRoutes);
+  app.use('/api/inventory', inventoryRoutes);
+  app.use('/api/staff', staffRoutes);
+  app.use('/api/customers', customerRoutes);
+  app.use('/api/analytics', analyticsRoutes);
+
+  app.get('/', (_req, res) => {
+    res.send('The Manna Restaurant API is running.');
+  });
+
+  // Global error handler
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled server error:', err.message);
+    res.status(500).json({ message: err.message || 'Internal server error' });
+  });
+
+  return app;
+};
