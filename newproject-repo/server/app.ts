@@ -25,17 +25,18 @@ dotenv.config();
 const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
 
 export const getMongoUri = (): string => {
-  const configured = (process.env.MONGODB_URI || process.env.ATLAS_MONGO_URI || process.env.MONGO_URI || '').trim();
+  const raw = (process.env.MONGODB_URI || process.env.ATLAS_MONGO_URI || process.env.MONGO_URI || '').trim();
+  const configured = raw.replace(/^['"]|['"]$/g, '').trim();
 
   if (!configured) {
     throw new Error(
-      'Database configuration error: MONGODB_URI must be set in .env.local (or environment variables) to your MongoDB Atlas URI.'
+      'Database configuration error: MONGODB_URI must be set in .env.local (or Vercel Environment Variables) to your MongoDB Atlas URI.'
     );
   }
 
   if (/<[^>]*password[^>]*>|<username>|<cluster>/i.test(configured)) {
     throw new Error(
-      'Database configuration error: Replace <PASSWORD> in MONGODB_URI inside .env.local with your actual MongoDB Atlas password.'
+      'Database configuration error: Replace <PASSWORD> in MONGODB_URI with your actual MongoDB Atlas password (without < > brackets).'
     );
   }
 
@@ -124,8 +125,12 @@ export const createApp = () => {
       await connectDatabase();
       next();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Database connection failed';
-      console.error(`API DB connection failure on ${req.method} ${req.originalUrl}:`, message);
+      const rawMessage = err instanceof Error ? err.message : 'Database connection failed';
+      const isAuthErr = /bad auth|authentication failed/i.test(rawMessage);
+      const message = isAuthErr
+        ? `${rawMessage}. Verify the Atlas username/password in Vercel MONGODB_URI (remove any < > brackets or quotes around the password) and redeploy.`
+        : rawMessage;
+      console.error(`API DB connection failure on ${req.method} ${req.originalUrl}:`, rawMessage);
       res.status(503).json({
         message,
         code: 'DB_CONNECTION_ERROR',
