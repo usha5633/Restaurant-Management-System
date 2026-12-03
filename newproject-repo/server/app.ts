@@ -2,6 +2,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
 import authRoutes from './routes/auth';
 import categoryRoutes from './routes/categories';
 import menuRoutes from './routes/menu';
@@ -16,31 +17,39 @@ import analyticsRoutes from './routes/analytics';
 import { attachUser } from './utils/auth';
 import { seedDatabase } from './seed';
 
+dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
 
 export const getMongoUri = (): string => {
-  const configured = process.env.MONGODB_URI || process.env.MONGO_URI || '';
-  if (isProduction) {
-    if (!configured) {
-      throw new Error(
-        'Database configuration error: MONGODB_URI environment variable must be set in production (e.g., MongoDB Atlas).'
-      );
-    }
-    if (configured.includes('127.0.0.1') || configured.includes('localhost')) {
-      throw new Error(
-        'Invalid production database URI: local MongoDB (localhost / 127.0.0.1) cannot be used in production.'
-      );
-    }
-    return configured;
+  const configured = (process.env.MONGODB_URI || process.env.ATLAS_MONGO_URI || process.env.MONGO_URI || '').trim();
+
+  if (!configured) {
+    throw new Error(
+      'Database configuration error: MONGODB_URI must be set in .env.local (or environment variables) to your MongoDB Atlas URI.'
+    );
   }
-  return configured || 'mongodb://127.0.0.1:27017/manna_restaurant';
+
+  if (/<[^>]*password[^>]*>|<username>|<cluster>/i.test(configured)) {
+    throw new Error(
+      'Database configuration error: Replace <PASSWORD> in MONGODB_URI inside .env.local with your actual MongoDB Atlas password.'
+    );
+  }
+
+  if (/mongodb(\+srv)?:\/\/([^@]*@)?(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])/i.test(configured)) {
+    throw new Error(
+      'Invalid database configuration: Local MongoDB (localhost / 127.0.0.1) is disabled. Use your MongoDB Atlas connection string.'
+    );
+  }
+
+  return configured;
 };
 
 export const sanitizeMongoUri = (uri: string): string =>
-  uri.replace(/\/\/([^:@]+):([^@]+)@/, '//***:***@');
+  uri.replace(/\/\/([^:@]+):([^@]+)@/, '//$1:***@');
 
 declare global {
   // eslint-disable-next-line no-var
@@ -57,7 +66,7 @@ export const connectDatabase = async (): Promise<void> => {
   if (!global.__mannaMongoPromise) {
     global.__mannaMongoPromise = mongoose
       .connect(uri, {
-        serverSelectionTimeoutMS: isProduction ? 10000 : 3500,
+        serverSelectionTimeoutMS: 10000,
       })
       .catch((err) => {
         global.__mannaMongoPromise = undefined;
@@ -94,7 +103,6 @@ export const createApp = () => {
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow same-origin requests, server-to-server calls, and *.vercel.app previews
         if (!origin) return callback(null, true);
         if (allowedOrigins.includes(origin)) return callback(null, true);
         if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) return callback(null, true);
@@ -110,7 +118,7 @@ export const createApp = () => {
   app.use(express.json({ limit: '50mb' }));
   app.use(attachUser);
 
-  // Ensure DB is connected for every API request (essential for serverless cold starts)
+  // Ensure MongoDB Atlas is connected for every API request
   app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
     try {
       await connectDatabase();
@@ -130,6 +138,7 @@ export const createApp = () => {
     res.json({
       status: 'ok',
       dbConnected: mongoose.connection.readyState === 1,
+      dbName: mongoose.connection.name || null,
       environment: isProduction ? 'production' : 'development',
       timestamp: Date.now(),
     });

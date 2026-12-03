@@ -28,17 +28,17 @@ A full-stack Restaurant Management System built with **React 19, TypeScript, Vit
 - Staff Management (database-backed role/shift/status control)
 - Promo Deals Management & Reports with CSV Export
 
-## Running Locally (Single Command)
+## Running Locally
 
-1. **Install dependencies** (if not already installed):
+1. **Configure MongoDB Atlas** in `newproject-repo/.env.local` (`MONGODB_URI=mongodb+srv://...` with database `manna-resuatant`).
+2. **Install dependencies** (if not already installed):
    ```bash
    npm run install:all
    ```
-2. **Start both Frontend (`3000`) & Backend (`3001`) simultaneously** from either the workspace root or `newproject-repo`:
+3. **Start both Frontend (`3000`) & Backend (`3001`) simultaneously**:
    ```bash
    npm run dev
    ```
-   *(If MongoDB is not already running on port `27017`, the backend automatically starts a local `mongod` instance using `.mongodb-data/` when MongoDB 7/8 is installed.)*
 
 ## Default Demo Accounts (Seeded Automatically)
 - **Admin Portal** (`/portal-login`): `admin@manna.com` / `admin123`
