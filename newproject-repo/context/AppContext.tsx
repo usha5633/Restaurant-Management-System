@@ -15,6 +15,7 @@ import type {
   InventoryItem,
   CustomerSummary,
   AnalyticsSummary,
+  RestaurantSettings,
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api';
@@ -44,6 +45,7 @@ interface AppState {
   staffList: User[];
   customers: CustomerSummary[];
   analytics: AnalyticsSummary | null;
+  settings: RestaurantSettings | null;
   user: User | null;
   token: string | null;
   recentOrderNumbers: string[];
@@ -72,6 +74,7 @@ const initialState: AppState = {
   staffList: [],
   customers: [],
   analytics: null,
+  settings: null,
   user: loadStoredJson<User | null>(STORAGE_KEYS.user, null),
   token: localStorage.getItem(STORAGE_KEYS.token),
   recentOrderNumbers: loadStoredJson<string[]>(STORAGE_KEYS.recentOrders, []),
@@ -82,7 +85,8 @@ const initialState: AppState = {
 type AppAction =
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_ERROR'; payload: string | null }
-  | { type: 'SET_PUBLIC_DATA'; payload: { menuItems: MenuItem[]; categories: Category[]; deals: Deal[]; tables: RestaurantTable[] } }
+  | { type: 'SET_PUBLIC_DATA'; payload: { menuItems: MenuItem[]; categories: Category[]; deals: Deal[]; tables: RestaurantTable[]; settings?: RestaurantSettings | null } }
+  | { type: 'SET_SETTINGS'; payload: RestaurantSettings }
   | { type: 'SET_ORDERS'; payload: Order[] }
   | { type: 'SET_RESERVATIONS'; payload: Reservation[] }
   | { type: 'SET_INVENTORY'; payload: InventoryItem[] }
@@ -130,7 +134,10 @@ const appReducer = (state: AppState, action: AppAction): AppState => {
         categories: action.payload.categories,
         deals: action.payload.deals,
         tables: action.payload.tables,
+        settings: action.payload.settings !== undefined ? action.payload.settings : state.settings,
       };
+    case 'SET_SETTINGS':
+      return { ...state, settings: action.payload };
     case 'SET_ORDERS':
       return { ...state, orders: action.payload };
     case 'SET_RESERVATIONS':
@@ -292,8 +299,10 @@ interface AppContextProps {
   updateCategory: (id: string, cat: { name: string; description?: string; displayOrder?: number; isActive?: boolean }) => Promise<boolean>;
   removeCategory: (id: string) => Promise<void>;
   addDeal: (deal: Omit<Deal, 'id'>) => Promise<boolean>;
+  updateDeal: (id: string, deal: Omit<Deal, 'id'>) => Promise<boolean>;
   toggleDeal: (id: string, isActive: boolean) => Promise<void>;
   removeDeal: (id: string) => Promise<void>;
+  updateSettings: (updates: Partial<RestaurantSettings>) => Promise<boolean>;
   addTable: (table: { tableNumber: string; capacity: number; location: RestaurantTable['location'] }) => Promise<boolean>;
   updateTable: (id: string, updates: Partial<RestaurantTable>) => Promise<void>;
   removeTable: (id: string) => Promise<void>;
@@ -369,18 +378,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const refreshData = useCallback(async () => {
     try {
-      const [menuItems, categories, deals, tables] = await Promise.all([
+      const [menuItems, categories, deals, tables, settings] = await Promise.all([
         apiFetch('/menu'),
         apiFetch('/categories'),
         apiFetch('/deals'),
         apiFetch('/tables'),
+        apiFetch('/settings').catch(() => null),
       ]);
 
       if (!Array.isArray(menuItems) || !Array.isArray(categories) || !Array.isArray(deals) || !Array.isArray(tables)) {
         throw new Error('Unexpected API response format from server.');
       }
 
-      dispatch({ type: 'SET_PUBLIC_DATA', payload: { menuItems, categories, deals, tables } });
+      dispatch({ type: 'SET_PUBLIC_DATA', payload: { menuItems, categories, deals, tables, settings } });
 
       if (state.token) {
         const [orders, reservations] = await Promise.all([
@@ -692,6 +702,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  const updateDeal = async (id: string, deal: Omit<Deal, 'id'>) => {
+    try {
+      const updated = await apiFetch(`/deals/${id}`, { method: 'PUT', body: JSON.stringify(deal) });
+      dispatch({ type: 'UPDATE_DEAL', payload: updated });
+      showToast(`Deal "${updated.code}" updated.`, 'success');
+      return true;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to update deal', 'error');
+      return false;
+    }
+  };
+
+  const updateSettings = async (updates: Partial<RestaurantSettings>) => {
+    try {
+      const updated = await apiFetch('/settings', { method: 'PUT', body: JSON.stringify(updates) });
+      dispatch({ type: 'SET_SETTINGS', payload: updated });
+      showToast('Restaurant settings saved.', 'success');
+      return true;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to update settings', 'error');
+      return false;
+    }
+  };
+
   const toggleDeal = async (id: string, isActive: boolean) => {
     try {
       const updated = await apiFetch(`/deals/${id}`, { method: 'PATCH', body: JSON.stringify({ isActive }) });
@@ -879,8 +913,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateCategory,
         removeCategory,
         addDeal,
+        updateDeal,
         toggleDeal,
         removeDeal,
+        updateSettings,
         addTable,
         updateTable,
         removeTable,

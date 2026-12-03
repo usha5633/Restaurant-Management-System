@@ -79,6 +79,49 @@ router.post('/', requireRole('admin'), async (req, res) => {
   }
 });
 
+// PUT update an existing deal (Admin only)
+router.put('/:id', requireRole('admin'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid deal ID.' });
+    }
+    const deal = await DealModel.findById(req.params.id);
+    if (!deal) {
+      return res.status(404).json({ message: 'Deal not found' });
+    }
+    const title = cleanString(req.body.title);
+    const description = cleanString(req.body.description);
+    const code = cleanString(req.body.code).toUpperCase();
+    const discountPercent = Number(req.body.discountPercent);
+    const minOrderAmount = Math.max(0, Number(req.body.minOrderAmount) || 0);
+
+    if (!title || !description || !code) {
+      return res.status(400).json({ message: 'Title, description, and code are required.' });
+    }
+    if (!Number.isFinite(discountPercent) || discountPercent < 1 || discountPercent > 90) {
+      return res.status(400).json({ message: 'Discount percent must be between 1 and 90.' });
+    }
+
+    const conflict = await DealModel.findOne({ code, _id: { $ne: req.params.id } });
+    if (conflict) {
+      return res.status(409).json({ message: `Promo code "${code}" already exists.` });
+    }
+
+    deal.title = title;
+    deal.description = description;
+    deal.code = code;
+    deal.discountPercent = discountPercent;
+    deal.minOrderAmount = minOrderAmount;
+    if (req.body.isActive !== undefined) deal.isActive = Boolean(req.body.isActive);
+    if (req.body.validUntil !== undefined) deal.validUntil = cleanString(req.body.validUntil);
+
+    const saved = await deal.save();
+    res.json(saved);
+  } catch (error) {
+    res.status(400).json({ message: 'Error updating deal', error });
+  }
+});
+
 // PATCH toggle active status (Admin only)
 router.patch('/:id', requireRole('admin'), async (req, res) => {
   try {

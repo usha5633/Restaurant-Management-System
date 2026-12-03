@@ -136,6 +136,22 @@ export interface InventoryItem {
   lastRestockedAt: number;
 }
 
+export interface RestaurantSettings {
+  id: string;
+  restaurantName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  gstin: string;
+  taxRatePercent: number;
+  weekdayHours: string;
+  weekendHours: string;
+  acceptingOrders: boolean;
+  acceptingReservations: boolean;
+  updatedAt: number;
+}
+
 export interface CustomerSummary {
   id: string;
   name: string;

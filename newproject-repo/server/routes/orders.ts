@@ -3,12 +3,13 @@ import { OrderModel } from '../models/Order';
 import { MenuItemModel } from '../models/MenuItem';
 import { DealModel } from '../models/Deal';
 import { TableModel } from '../models/Table';
+import { SettingsModel } from '../models/Settings';
 import { requireRole } from '../utils/auth';
 import { cleanString, isValidObjectId, roundMoney } from '../utils/validation';
 import type { OrderStatus, PaymentMethod, PaymentStatus } from '../../types';
 
 const router = Router();
-const TAX_RATE = 0.05; // 5% GST
+const DEFAULT_TAX_RATE = 0.05; // 5% GST fallback
 
 const ALLOWED_STATUSES: OrderStatus[] = ['pending', 'preparing', 'ready', 'completed', 'cancelled'];
 const ALLOWED_PAYMENT_METHODS: PaymentMethod[] = ['cash', 'upi', 'card', 'netbanking'];
@@ -126,8 +127,14 @@ router.post('/', async (req, res) => {
       }
     }
 
+    const settings = await SettingsModel.findOne();
+    if (settings && !settings.acceptingOrders) {
+      return res.status(400).json({ message: 'Online ordering is currently paused by the restaurant.' });
+    }
+    const taxRate = settings ? settings.taxRatePercent / 100 : DEFAULT_TAX_RATE;
+
     const taxableAmount = Math.max(0, subtotal - discount);
-    const tax = roundMoney(taxableAmount * TAX_RATE);
+    const tax = roundMoney(taxableAmount * taxRate);
     const total = roundMoney(taxableAmount + tax);
 
     // Generate unique sequential-style orderNumber

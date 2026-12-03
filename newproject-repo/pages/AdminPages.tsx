@@ -775,7 +775,8 @@ export const AdminOrdersPage: React.FC = () => {
 };
 
 export const AdminDealsPage: React.FC = () => {
-  const { state, addDeal, toggleDeal, removeDeal } = useAppContext();
+  const { state, addDeal, updateDeal, toggleDeal, removeDeal } = useAppContext();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [code, setCode] = useState('');
@@ -783,35 +784,39 @@ export const AdminDealsPage: React.FC = () => {
   const [minOrderAmount, setMinOrderAmount] = useState('300');
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setDescription('');
+    setCode('');
+    setDiscountPercent('15');
+    setMinOrderAmount('300');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await addDeal({
+    const payload = {
       title,
       description,
       code: code.toUpperCase(),
       discountPercent: Number(discountPercent) || 10,
       minOrderAmount: Number(minOrderAmount) || 0,
       isActive: true,
-    });
-    if (ok) {
-      setTitle('');
-      setDescription('');
-      setCode('');
-      setDiscountPercent('15');
-      setMinOrderAmount('300');
-    }
+    };
+    const ok = editingId ? await updateDeal(editingId, payload) : await addDeal(payload);
+    if (ok) resetForm();
   };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900">Deals &amp; Promo Codes</h1>
-        <p className="text-xs text-slate-500 mt-0.5">Create discount codes customers can apply at checkout.</p>
+        <p className="text-xs text-slate-500 mt-0.5">Create and edit discount codes customers can apply at checkout.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">Create New Promo</h2>
+          <h2 className="text-lg font-bold text-slate-900">{editingId ? 'Edit Promo Deal' : 'Create New Promo'}</h2>
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">Offer Title *</label>
             <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" placeholder="Weekend Feast" />
@@ -834,9 +839,16 @@ export const AdminDealsPage: React.FC = () => {
             <label className="block text-xs font-bold text-slate-600 mb-1">Description *</label>
             <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} required className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
           </div>
-          <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
-            <PlusIcon className="w-4 h-4" /> Publish Deal
-          </button>
+          <div className="flex gap-2">
+            <button type="submit" className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
+              <PlusIcon className="w-4 h-4" /> {editingId ? 'Save Deal' : 'Publish Deal'}
+            </button>
+            {editingId && (
+              <button type="button" onClick={resetForm} className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
 
         <div className="lg:col-span-2 space-y-3">
@@ -851,6 +863,19 @@ export const AdminDealsPage: React.FC = () => {
                 <p className="text-xs text-slate-500 mt-1">{deal.description} (Min: {formatCurrency(deal.minOrderAmount)})</p>
               </div>
               <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setEditingId(deal.id);
+                    setTitle(deal.title);
+                    setDescription(deal.description);
+                    setCode(deal.code);
+                    setDiscountPercent(String(deal.discountPercent));
+                    setMinOrderAmount(String(deal.minOrderAmount));
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"
+                >
+                  Edit
+                </button>
                 <button
                   onClick={() => toggleDeal(deal.id, !deal.isActive)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
@@ -893,4 +918,5 @@ export {
   AdminInventoryPage,
   AdminStaffPage,
   AdminReportsPage,
+  AdminSettingsPage,
 } from './AdminOperationsPages';

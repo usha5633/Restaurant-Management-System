@@ -500,9 +500,10 @@ export const CartPage: React.FC = () => {
   const [discountAmount, setDiscountAmount] = useState(0);
   const [promoError, setPromoError] = useState('');
 
+  const taxRate = (state.settings?.taxRatePercent ?? 5) / 100;
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxable = Math.max(0, subtotal - discountAmount);
-  const tax = Math.round(taxable * TAX_RATE * 100) / 100;
+  const tax = Math.round(taxable * taxRate * 100) / 100;
   const grandTotal = Math.round((taxable + tax) * 100) / 100;
 
   const handleApplyPromo = async () => {
@@ -764,7 +765,7 @@ export const CartPage: React.FC = () => {
               </div>
             )}
             <div className="flex justify-between text-slate-600">
-              <span>GST (5%)</span>
+              <span>GST ({state.settings?.taxRatePercent ?? 5}%)</span>
               <span>{formatCurrency(tax)}</span>
             </div>
             <div className="flex justify-between text-lg font-extrabold text-slate-900 border-t border-slate-100 pt-3">

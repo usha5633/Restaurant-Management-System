@@ -14,6 +14,7 @@ import inventoryRoutes from './routes/inventory';
 import staffRoutes from './routes/staff';
 import customerRoutes from './routes/customers';
 import analyticsRoutes from './routes/analytics';
+import settingsRoutes from './routes/settings';
 import { attachUser } from './utils/auth';
 import { seedDatabase } from './seed';
 
@@ -161,6 +162,7 @@ export const createApp = () => {
   app.use('/api/staff', staffRoutes);
   app.use('/api/customers', customerRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/settings', settingsRoutes);
 
   app.get('/', (_req, res) => {
     res.send('The Manna Restaurant API is running.');

@@ -11,6 +11,7 @@ import {
   BoxIcon,
   TagIcon,
   ChartIcon,
+  SettingsIcon,
   LogoutIcon,
   CloseIcon,
 } from './Icons';
@@ -31,6 +32,7 @@ const AdminLayout: React.FC = () => {
     { to: '/admin/deals', label: 'Deals & Promos', icon: TagIcon },
     { to: '/admin/staff', label: 'Staff', icon: UsersIcon },
     { to: '/admin/reports', label: 'Reports & Analytics', icon: ChartIcon },
+    { to: '/admin/settings', label: 'Settings', icon: SettingsIcon },
   ];
 
   const navLinkClasses = ({ isActive }: { isActive: boolean }) =>

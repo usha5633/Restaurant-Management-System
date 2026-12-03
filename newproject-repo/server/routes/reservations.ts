@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ReservationModel } from '../models/Reservation';
 import { TableModel } from '../models/Table';
+import { SettingsModel } from '../models/Settings';
 import { requireAuth } from '../utils/auth';
 import { cleanString, isValidObjectId } from '../utils/validation';
 import type { ReservationStatus } from '../../types';
@@ -34,6 +35,10 @@ router.get('/', async (req, res) => {
 // POST create reservation
 router.post('/', async (req, res) => {
   try {
+    const settings = await SettingsModel.findOne();
+    if (settings && !settings.acceptingReservations) {
+      return res.status(400).json({ message: 'Table reservations are currently paused.' });
+    }
     const customerName = cleanString(req.body.customerName) || req.authUser?.name || '';
     const customerPhone = cleanString(req.body.customerPhone);
     const customerEmail = cleanString(req.body.customerEmail) || req.authUser?.email || '';

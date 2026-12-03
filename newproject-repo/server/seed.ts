@@ -6,6 +6,7 @@ import { TableModel } from './models/Table';
 import { InventoryItemModel } from './models/InventoryItem';
 import { OrderModel } from './models/Order';
 import { ReservationModel } from './models/Reservation';
+import { SettingsModel } from './models/Settings';
 import { hashPassword } from './utils/auth';
 
 const SEED_CATEGORIES = [
@@ -386,6 +387,12 @@ export const seedDatabase = async () => {
         },
       ]);
       console.log('Seeded reservations.');
+    }
+
+    // 9. Seed default Restaurant Settings
+    if ((await SettingsModel.countDocuments()) === 0) {
+      await new SettingsModel({}).save();
+      console.log('Seeded default settings.');
     }
   } catch (error) {
     console.error('Error seeding database:', error);

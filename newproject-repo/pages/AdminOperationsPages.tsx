@@ -275,7 +275,8 @@ export const AdminCustomersPage: React.FC = () => {
 };
 
 export const AdminInventoryPage: React.FC = () => {
-  const { state, refreshAdminData, addInventoryItem, adjustInventoryStock, removeInventoryItem } = useAppContext();
+  const { state, refreshAdminData, addInventoryItem, updateInventoryItem, adjustInventoryStock, removeInventoryItem } = useAppContext();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Produce');
   const [quantity, setQuantity] = useState('10');
@@ -292,9 +293,20 @@ export const AdminInventoryPage: React.FC = () => {
 
   const lowStockItems = state.inventory.filter((i) => i.quantity <= i.minThreshold);
 
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setCategory('Produce');
+    setQuantity('10');
+    setUnit('kg');
+    setMinThreshold('5');
+    setCostPerUnit('100');
+    setSupplier('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await addInventoryItem({
+    const payload = {
       name,
       category,
       quantity: Number(quantity) || 0,
@@ -302,11 +314,9 @@ export const AdminInventoryPage: React.FC = () => {
       minThreshold: Number(minThreshold) || 5,
       costPerUnit: Number(costPerUnit) || 0,
       supplier,
-    });
-    if (ok) {
-      setName('');
-      setSupplier('');
-    }
+    };
+    const ok = editingId ? await updateInventoryItem(editingId, payload) : await addInventoryItem(payload);
+    if (ok) resetForm();
   };
 
   return (
@@ -331,7 +341,7 @@ export const AdminInventoryPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-3.5">
-          <h2 className="text-lg font-bold text-slate-900">Add Stock Item</h2>
+          <h2 className="text-lg font-bold text-slate-900">{editingId ? 'Edit Stock Item' : 'Add Stock Item'}</h2>
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">Ingredient Name *</label>
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} required className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
@@ -364,9 +374,16 @@ export const AdminInventoryPage: React.FC = () => {
             <label className="block text-xs font-bold text-slate-600 mb-1">Supplier</label>
             <input type="text" value={supplier} onChange={(e) => setSupplier(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
           </div>
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
-            Add to Inventory
-          </button>
+          <div className="flex gap-2">
+            <button type="submit" className="flex-1 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">
+              {editingId ? 'Save Changes' : 'Add to Inventory'}
+            </button>
+            {editingId && (
+              <button type="button" onClick={resetForm} className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
 
         <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -378,7 +395,7 @@ export const AdminInventoryPage: React.FC = () => {
                   <th className="px-4 py-3">Stock</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Quick Adjust</th>
-                  <th className="px-4 py-3 text-right">Remove</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -404,7 +421,22 @@ export const AdminInventoryPage: React.FC = () => {
                           <button onClick={() => adjustInventoryStock(item.id, 5)} className="px-2 py-1 rounded bg-orange-50 text-orange-700 font-bold hover:bg-orange-100">+5</button>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-4 py-3.5 text-right space-x-2">
+                        <button
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setName(item.name);
+                            setCategory(item.category);
+                            setQuantity(String(item.quantity));
+                            setUnit(item.unit);
+                            setMinThreshold(String(item.minThreshold));
+                            setCostPerUnit(String(item.costPerUnit));
+                            setSupplier(item.supplier || '');
+                          }}
+                          className="text-slate-700 font-semibold hover:underline"
+                        >
+                          Edit
+                        </button>
                         <button onClick={() => setDeleteId(item.id)} className="text-rose-600 font-semibold hover:underline">Delete</button>
                       </td>
                     </tr>
@@ -646,3 +678,133 @@ export const AdminReportsPage: React.FC = () => {
   );
 };
 
+
+export const AdminSettingsPage: React.FC = () => {
+  const { state, updateSettings } = useAppContext();
+  const s = state.settings;
+
+  const [restaurantName, setRestaurantName] = useState(s?.restaurantName || 'The Manna Restaurant');
+  const [tagline, setTagline] = useState(s?.tagline || 'Where Every Meal Feels Divine');
+  const [address, setAddress] = useState(s?.address || '');
+  const [phone, setPhone] = useState(s?.phone || '');
+  const [email, setEmail] = useState(s?.email || '');
+  const [gstin, setGstin] = useState(s?.gstin || '');
+  const [taxRatePercent, setTaxRatePercent] = useState(String(s?.taxRatePercent ?? 5));
+  const [weekdayHours, setWeekdayHours] = useState(s?.weekdayHours || '11:00 AM – 11:00 PM');
+  const [weekendHours, setWeekendHours] = useState(s?.weekendHours || '10:00 AM – 11:45 PM');
+  const [acceptingOrders, setAcceptingOrders] = useState(s?.acceptingOrders ?? true);
+  const [acceptingReservations, setAcceptingReservations] = useState(s?.acceptingReservations ?? true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!s) return;
+    setRestaurantName(s.restaurantName);
+    setTagline(s.tagline);
+    setAddress(s.address);
+    setPhone(s.phone);
+    setEmail(s.email);
+    setGstin(s.gstin);
+    setTaxRatePercent(String(s.taxRatePercent));
+    setWeekdayHours(s.weekdayHours);
+    setWeekendHours(s.weekendHours);
+    setAcceptingOrders(s.acceptingOrders);
+    setAcceptingReservations(s.acceptingReservations);
+  }, [s]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    await updateSettings({
+      restaurantName,
+      tagline,
+      address,
+      phone,
+      email,
+      gstin,
+      taxRatePercent: Number(taxRatePercent) || 0,
+      weekdayHours,
+      weekendHours,
+      acceptingOrders,
+      acceptingReservations,
+    });
+    setSaving(false);
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900">Restaurant Settings</h1>
+        <p className="text-xs text-slate-500 mt-0.5">Configure business profile, GST tax rate, hours, and service availability.</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Restaurant Name *</label>
+            <input type="text" value={restaurantName} onChange={(e) => setRestaurantName(e.target.value)} required className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Tagline</label>
+            <input type="text" value={tagline} onChange={(e) => setTagline(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Phone</label>
+            <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">GSTIN</label>
+            <input type="text" value={gstin} onChange={(e) => setGstin(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-600 mb-1">Address</label>
+          <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Tax Rate (GST %)</label>
+            <input type="number" step="0.5" min="0" max="30" value={taxRatePercent} onChange={(e) => setTaxRatePercent(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Weekday Hours</label>
+            <input type="text" value={weekdayHours} onChange={(e) => setWeekdayHours(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Weekend Hours</label>
+            <input type="text" value={weekendHours} onChange={(e) => setWeekendHours(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-6 pt-2 border-t border-slate-100">
+          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" checked={acceptingOrders} onChange={(e) => setAcceptingOrders(e.target.checked)} className="accent-orange-600 w-4 h-4" />
+            Accepting Online &amp; Table Orders
+          </label>
+          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" checked={acceptingReservations} onChange={(e) => setAcceptingReservations(e.target.checked)} className="accent-orange-600 w-4 h-4" />
+            Accepting Table Reservations
+          </label>
+        </div>
+
+        <div className="pt-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-7 py-3 rounded-xl bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700 shadow-sm shadow-orange-200 disabled:opacity-60"
+          >
+            {saving ? 'Saving Settings...' : 'Save Restaurant Settings'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};

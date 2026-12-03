@@ -31,6 +31,7 @@ import {
   AdminCustomersPage,
   AdminInventoryPage,
   AdminReportsPage,
+  AdminSettingsPage,
 } from './pages/AdminPages';
 import { PortalLoginPage, CustomerAuthPage } from './pages/AuthPages';
 
@@ -145,6 +146,7 @@ const AppContent: React.FC = () => {
           <Route path="deals" element={<AdminDealsPage />} />
           <Route path="staff" element={<AdminStaffPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
 
         <Route path="/portal-login" element={<PortalLoginPage />} />
